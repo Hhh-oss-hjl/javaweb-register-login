@@ -31,7 +31,7 @@ Content-Type: application/json
 
 
 ### 2. 管理端登录 —— 密码错误
-# 期望：code=0，msg=账号或密码错误
+# 期望：code=4001，msg=账号或密码错误
 POST {{host}}/admin/login
 Content-Type: application/json
 
@@ -42,7 +42,7 @@ Content-Type: application/json
 
 
 ### 3. 管理端登录 —— 账号不存在
-# 期望：code=0，msg 同样是「账号或密码错误」
+# 期望：code=4001，msg 同样是「账号或密码错误」
 # ★ 对比第 2 条：两条错误信息一模一样，这就是防「账号枚举」
 POST {{host}}/admin/login
 Content-Type: application/json
@@ -54,7 +54,7 @@ Content-Type: application/json
 
 
 ### 4. 管理端登录 —— 账号被停用
-# 期望：code=0，msg=该账号已被禁用，请联系管理员
+# 期望：code=4002，msg=该账号已被禁用，请联系管理员
 # 说明：密码是对的，但 status=0，卡在第三道关卡
 POST {{host}}/admin/login
 Content-Type: application/json
@@ -66,7 +66,7 @@ Content-Type: application/json
 
 
 ### 5. 查当前登录人 —— 带令牌
-# 期望：code=1，返回 admin 的信息
+# 期望：code=200，返回 admin 的信息
 GET {{host}}/admin/info
 token: {{adminToken}}
 
@@ -85,7 +85,7 @@ token: {{userToken}}
 
 
 ### 8. 新增管理端账号（管理端的「注册」）
-# 期望：code=1，账号创建成功
+# 期望：code=200，账号创建成功
 POST {{host}}/admin/employee
 Content-Type: application/json
 token: {{adminToken}}
@@ -100,7 +100,7 @@ token: {{adminToken}}
 
 
 ### 9. 再新增一次同名账号
-# 期望：code=0，msg=账号已存在，请更换
+# 期望：code=400，msg=账号已存在，请更换
 # ★ 这次是应用层 countByUsername 拦住的
 POST {{host}}/admin/employee
 Content-Type: application/json
@@ -115,7 +115,7 @@ token: {{adminToken}}
 
 
 ### 10. 修改密码 —— 原密码错误
-# 期望：code=0，msg=原密码不正确
+# 期望：code=4001，msg=原密码不正确
 PUT {{host}}/admin/password
 Content-Type: application/json
 token: {{adminToken}}
@@ -127,17 +127,17 @@ token: {{adminToken}}
 
 
 ### 11. 用户端发验证码
-# 期望：code=1，演示环境直接把验证码 123456 返回
+# 期望：code=200，演示环境直接把验证码 123456 返回
 POST {{host}}/user/sendCode?phone=13800001111
 
 
 ### 12. 用户端发验证码 —— 手机号格式错误
-# 期望：code=0，msg=手机号格式不正确
+# 期望：code=400，msg=手机号格式不正确
 POST {{host}}/user/sendCode?phone=12345
 
 
 ### 13. 用户端登录 —— 第一次（自动注册）
-# 期望：code=1，msg=欢迎新用户，已自动注册，isNewUser=true
+# 期望：code=200，msg=欢迎新用户，已自动注册，isNewUser=true
 POST {{host}}/user/login
 Content-Type: application/json
 
@@ -148,7 +148,7 @@ Content-Type: application/json
 
 
 ### 14. 用户端登录 —— 第二次（同一个手机号）
-# 期望：code=1，msg=登录成功，isNewUser=false
+# 期望：code=200，msg=登录成功，isNewUser=false
 # ★ 对比第 13 条：同一个接口，第一次是注册，第二次是登录
 POST {{host}}/user/login
 Content-Type: application/json
@@ -160,7 +160,7 @@ Content-Type: application/json
 
 
 ### 15. 用户端登录 —— 验证码错误
-# 期望：code=0，msg=验证码不正确
+# 期望：code=4003，msg=验证码不正确
 POST {{host}}/user/login
 Content-Type: application/json
 
@@ -171,7 +171,7 @@ Content-Type: application/json
 
 
 ### 16. 查当前用户 —— 带用户令牌
-# 期望：code=1，返回手机号和昵称
+# 期望：code=200，返回手机号和昵称
 GET {{host}}/user/info
 token: {{userToken}}
 

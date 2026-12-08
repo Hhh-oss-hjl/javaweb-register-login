@@ -20,7 +20,8 @@
     │   ├── AuthApplication.java          启动类
     │   ├── common/
     │   │   ├── Result.java               统一响应格式 {code, msg, data}
-    │   │   ├── BusinessException.java    业务异常
+    │   │   ├── ResultCode.java           ★ 统一响应码枚举（200 / 400 / 4001 ...）
+    │   │   ├── BusinessException.java    业务异常（自带 ResultCode）
     │   │   ├── GlobalExceptionHandler.java  全局异常处理
     │   │   ├── JwtUtil.java              ★ 令牌签发与校验（双密钥）
     │   │   └── BaseContext.java          ★ ThreadLocal 身份上下文
@@ -96,7 +97,7 @@ curl -X POST http://localhost:8090/admin/login \
 
 ```json
 {
-  "code": 1,
+  "code": 200,
   "msg": "登录成功",
   "data": {
     "token": "eyJhbGciOiJIUzI1NiJ9.eyJuYW1lIjoi6LaF57qn566h55CG5ZGYIiwiaWQiOjEsInR5cGUiOiJhZG1pbiIsInVzZXJuYW1lIjoiYWRtaW4iLCJpYXQiOjE3OTU2MjI1OTYsImV4cCI6MTc5NjIyNzM5Nn0.YbrP0DvUMWtCqRiurA69Z3B9mTmHY9a6CUhISSxXVsM",
@@ -109,6 +110,31 @@ curl -X POST http://localhost:8090/admin/login \
 ```
 
 把 `token` 那串复制出来，粘到 `api.http` 顶部的 `@adminToken` 后面，就能测试需要登录的接口了。
+
+### 响应码约定（统一响应版本）
+
+所有接口统一返回 `{ "code": ..., "msg": "...", "data": ... }`，code 取值全部集中在 `common/ResultCode.java`，代码里不再出现魔法数字。
+
+| code | 含义 | 典型场景 |
+|---|---|---|
+| 200 | 成功 | 登录成功、查询成功 |
+| 400 | 参数不合法 | 用户名为空、手机号格式错误、请求体缺失 |
+| 4001 | 账号或密码错误 | 密码错误、账号不存在（两者共用，防账号枚举） |
+| 4002 | 账号已停用 | status = 0 |
+| 4003 | 验证码错误 | 用户端验证码不对 |
+| 4009 | 数据重复 | 并发注册同一手机号（唯一索引兜底） |
+| 401 | 未登录 / 令牌失效 | 不带 token 访问受保护接口 |
+| 500 | 服务器内部错误 | 未预料异常 |
+
+三条验收用例：
+
+| 请求 | 期望返回 |
+|---|---|
+| `admin` / `123456` | `code = 200` |
+| `admin` / `wrong` | `code = 4001` |
+| 用户名为空 | `code = 400` |
+
+`4001` 同时覆盖「密码错误」和「账号不存在」，两条提示语完全一样 —— 攻击者无法靠报错差异枚举出哪些账号真实存在。
 
 ---
 

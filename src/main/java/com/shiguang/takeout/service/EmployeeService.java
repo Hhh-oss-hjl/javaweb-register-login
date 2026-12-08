@@ -2,6 +2,7 @@ package com.shiguang.takeout.service;
 
 import com.shiguang.takeout.common.BusinessException;
 import com.shiguang.takeout.common.JwtUtil;
+import com.shiguang.takeout.common.ResultCode;
 import com.shiguang.takeout.dto.AdminLoginDTO;
 import com.shiguang.takeout.dto.PasswordDTO;
 import com.shiguang.takeout.entity.Employee;
@@ -42,17 +43,18 @@ public class EmployeeService {
         // ① 查账号。trim() 去掉用户误输入的首尾空格
         Employee employee = employeeMapper.getByUsername(dto.getUsername().trim());
         if (employee == null) {
-            throw new BusinessException("账号或密码错误");
+            // code = 4001：账号不存在和密码错误用同一个码、同一句提示，防止账号枚举
+            throw new BusinessException(ResultCode.PASSWORD_ERROR, "账号或密码错误");
         }
 
         // ② 校验密码：不是解密比对，而是把明文再算一遍哈希，比较结果
         if (!passwordEncoder.matches(dto.getPassword(), employee.getPassword())) {
-            throw new BusinessException("账号或密码错误");
+            throw new BusinessException(ResultCode.PASSWORD_ERROR, "账号或密码错误");
         }
 
         // ③ 校验状态：密码对了，但账号可能已被管理员停用
         if (employee.getStatus() != null && employee.getStatus() == 0) {
-            throw new BusinessException("该账号已被禁用，请联系管理员");
+            throw new BusinessException(ResultCode.ACCOUNT_DISABLED, "该账号已被禁用，请联系管理员");
         }
 
         // ④ 签发令牌。用管理端密钥签名，用户端接口验不过
@@ -111,7 +113,7 @@ public class EmployeeService {
             throw new BusinessException("账号不存在");
         }
         if (!passwordEncoder.matches(dto.getOldPassword(), employee.getPassword())) {
-            throw new BusinessException("原密码不正确");
+            throw new BusinessException(ResultCode.PASSWORD_ERROR, "原密码不正确");
         }
         if (dto.getNewPassword().length() < 6) {
             throw new BusinessException("新密码至少 6 位");

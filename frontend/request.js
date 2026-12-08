@@ -41,8 +41,8 @@ request.interceptors.response.use(
   (response) => {
     const res = response.data
 
-    // code = 1 成功，把 data 直接交给业务代码
-    if (res.code === 1) {
+    // code = 200 成功，把 data 直接交给业务代码（对应后端 ResultCode.SUCCESS）
+    if (res.code === 200) {
       return res
     }
 
@@ -67,7 +67,7 @@ request.interceptors.response.use(
       return Promise.reject(new Error('登录已失效'))
     }
 
-    // code = 0 业务失败：弹出后端给的提示语
+    // 其余业务失败（400 参数错误、4001 账号或密码错误、4002 禁用……）：弹出后端给的提示语
     ElMessage.error(res.msg || '操作失败')
     return Promise.reject(new Error(res.msg || '操作失败'))
   },

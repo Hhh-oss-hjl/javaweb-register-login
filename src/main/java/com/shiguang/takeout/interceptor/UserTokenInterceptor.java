@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shiguang.takeout.common.BaseContext;
 import com.shiguang.takeout.common.JwtUtil;
 import com.shiguang.takeout.common.Result;
+import com.shiguang.takeout.common.ResultCode;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -63,6 +64,6 @@ public class UserTokenInterceptor implements HandlerInterceptor {
         response.setStatus(200);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.getWriter().write(objectMapper.writeValueAsString(Result.error(401, "登录已失效，请重新登录")));
+        response.getWriter().write(objectMapper.writeValueAsString(Result.error(ResultCode.UNAUTHORIZED)));
     }
 }
