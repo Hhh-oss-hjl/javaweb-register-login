@@ -4,6 +4,8 @@ import com.shiguang.takeout.common.Result;
 import com.shiguang.takeout.entity.Employee;
 import com.shiguang.takeout.service.EmployeeService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,5 +44,19 @@ public class EmployeeController {
     public Result<Void> save(@RequestBody Employee employee) {
         employeeService.save(employee);
         return Result.success("账号创建成功", null);
+    }
+
+    /**
+     * 按编号查账号
+     *
+     * 请求示例：GET /admin/employee/3（要带 token，/admin/** 都被拦截器保护）
+     * 返回：{ "code": 200, "msg": "操作成功", "data": { "id": 3, "username": "wangwu", ... } }
+     *
+     * 查不到时 data 为 null，而不是抛异常返回 500 —— 前端按 data 是否为空处理即可。
+     * 注意：Service 层返回前已经抹掉了 password 哈希，不会跟着响应泄露出去。
+     */
+    @GetMapping("/employee/{id}")
+    public Result<Employee> getById(@PathVariable Long id) {
+        return Result.success(employeeService.getById(id));
     }
 }

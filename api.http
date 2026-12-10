@@ -180,3 +180,14 @@ token: {{userToken}}
 # 期望：code=401
 GET {{host}}/user/info
 token: {{adminToken}}
+
+### 18. 按编号查账号
+# 期望：code=200，data 里是该账号信息（password 已被抹掉）
+GET {{host}}/admin/employee/3
+token: {{adminToken}}
+
+
+### 19. 按编号查账号 —— 编号不存在
+# 期望：code=200，data=null（不是 500）
+GET {{host}}/admin/employee/999
+token: {{adminToken}}
