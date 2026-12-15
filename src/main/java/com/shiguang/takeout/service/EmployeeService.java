@@ -13,6 +13,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
+
 /**
  * 管理端账号业务：登录、新增账号、改密码
  */
@@ -123,5 +125,19 @@ public class EmployeeService {
         update.setId(id);
         update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
         employeeMapper.update(update);
+    }
+
+    /**
+     * 条件列表：name → 姓名模糊、status → 状态等值，两个参数都可以不传。
+     *
+     * 不传 = 不按这个条件过滤，所以「都不传」自然就是查全部，
+     * 「只传一个」就是按这一个条件过滤，不需要为每种组合单独写一个方法。
+     *
+     * 返回前统一抹掉 password 哈希 —— 列表里同样不能泄露密码，和 getById 保持一致。
+     */
+    public List<Employee> list(String name, Integer status) {
+        List<Employee> list = employeeMapper.list(name, status);
+        list.forEach(e -> e.setPassword(null));
+        return list;
     }
 }

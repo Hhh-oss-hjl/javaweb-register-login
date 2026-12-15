@@ -17,6 +17,28 @@
     </select>
 
     <!--
+      带可选条件的列表查询。
+
+      两个参数都可能不传：
+        <if test="..."> 只在条件成立时才把那段 SQL 拼进去 —— 传了 name 才加模糊条件，
+        传了 status 才加等值条件，都不传就什么条件都不加（= 查全部）。
+        <where> 会自动去掉开头多出来的 and/where，所以四个条件组合都不会拼出语法错误。
+      order by id 保证结果顺序稳定，方便前端展示、也方便验收时对照。
+    -->
+    <select id="list" resultType="com.shiguang.takeout.entity.Employee">
+        select * from employee
+        <where>
+            <if test="name != null and name != ''">
+                and name like concat('%', #{name}, '%')
+            </if>
+            <if test="status != null">
+                and status = #{status}
+            </if>
+        </where>
+        order by id
+    </select>
+
+    <!--
       新增账号。
       useGeneratedKeys="true" keyProperty="id"：插入后把自增主键回填到 employee.id，
       这样 service 里紧接着就能拿到新账号的 id。

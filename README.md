@@ -11,7 +11,7 @@
 ```
 注册登录教学源码/
 ├── README.md                    ← 你正在看的文件
-├── api.http                     ← 17 条现成的测试请求，点一下就能发
+├── api.http                     ← 24 条现成的测试请求，点一下就能发
 ├── pom.xml                      ← Maven 依赖（Spring Boot 3.2.5 + MyBatis + JWT + BCrypt）
 ├── sql/auth.sql                 ← 建库建表 + 演示账号，执行一次即可
 ├── frontend/request.js          ← 前端 axios 封装：令牌怎么带上、401 怎么兜底
@@ -110,6 +110,47 @@ curl -X POST http://localhost:8090/admin/login \
 ```
 
 把 `token` 那串复制出来，粘到 `api.http` 顶部的 `@adminToken` 后面，就能测试需要登录的接口了。
+
+### 条件列表查询：两个参数都可选
+
+`GET /admin/employees` 支持两个可选参数，**不传就是不过滤**，四种组合都能正确工作：
+
+| 请求 | 结果 |
+|---|---|
+| `/admin/employees` | 查全部 |
+| `/admin/employees?name=王` | 姓名模糊匹配（`like concat('%', ?, '%')`） |
+| `/admin/employees?status=0` | 状态等值匹配（0 停用 / 1 启用） |
+| `/admin/employees?name=王&status=1` | 两个条件同时生效 |
+
+实现要点只有两处：
+
+```java
+// Controller：required = false 是关键，默认 true 时不传参数会直接 400
+@GetMapping("/employees")
+public Result<List<Employee>> list(@RequestParam(required = false) String name,
+                                   @RequestParam(required = false) Integer status) {
+    return Result.success(employeeService.list(name, status));
+}
+```
+
+```xml
+<!-- XML：<where> 自动去掉多余的 and；<if> 让每个条件"传了才拼" -->
+<select id="list" resultType="com.shiguang.takeout.entity.Employee">
+    select * from employee
+    <where>
+        <if test="name != null and name != ''">
+            and name like concat('%', #{name}, '%')
+        </if>
+        <if test="status != null">
+            and status = #{status}
+        </if>
+    </where>
+    order by id
+</select>
+```
+
+返回值在 Service 里统一把 `password` 哈希抹掉了，和 `getById` 保持一致。
+运行结果（四种组合的请求与返回）见 `docs/运行结果.md`。
 
 ### 响应码约定（统一响应版本）
 

@@ -3,6 +3,8 @@ package com.shiguang.takeout.mapper;
 import com.shiguang.takeout.entity.Employee;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 /**
  * 员工账号数据访问
  *
@@ -28,4 +30,14 @@ public interface EmployeeMapper {
 
     /** 统计同名账号数量，用于注册时的账号查重 */
     int countByUsername(@Param("username") String username, @Param("excludeId") Long excludeId);
+
+    /**
+     * 按条件查账号列表（两个条件都可选）
+     *
+     * name  → 姓名模糊匹配；status → 状态等值匹配。
+     * 两个参数都传 null 时不加任何过滤条件，相当于查全部。
+     *
+     * 多个参数必须加 @Param：XML 里的 #{name} / #{status} 靠这个名字取到对应的值。
+     */
+    List<Employee> list(@Param("name") String name, @Param("status") Integer status);
 }

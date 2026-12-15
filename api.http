@@ -191,3 +191,38 @@ token: {{adminToken}}
 # 期望：code=200，data=null（不是 500）
 GET {{host}}/admin/employee/999
 token: {{adminToken}}
+
+
+# ------------------------------------------------------------
+# 带可选条件的列表查询（第 20～24 条）
+# 两个参数都可选：不传 = 不按这个条件过滤
+# 四种组合都要对：都不传→全部；只传 name→模糊；只传 status→等值；都传→同时生效
+# ------------------------------------------------------------
+
+### 20. 列表查询 —— 两个条件都不传
+# 期望：code=200，data 是全部员工（按 id 升序），password 已被抹掉
+GET {{host}}/admin/employees
+token: {{adminToken}}
+
+
+### 21. 列表查询 —— 只传 name（姓名模糊匹配）
+# 期望：code=200，只返回姓名里包含「王」的账号
+GET {{host}}/admin/employees?name=王
+token: {{adminToken}}
+
+
+### 22. 列表查询 —— 只传 status（状态等值匹配）
+# 期望：code=200，只返回 status 等于该值的账号（0 禁用 / 1 启用）
+GET {{host}}/admin/employees?status=0
+token: {{adminToken}}
+
+
+### 23. 列表查询 —— name 和 status 都传
+# 期望：code=200，两个条件同时生效（姓名含「管理」且状态为 1）
+GET {{host}}/admin/employees?name=管理&status=1
+token: {{adminToken}}
+
+
+### 24. 列表查询 —— 不带令牌
+# 期望：code=401，msg=登录已失效，请重新登录
+GET {{host}}/admin/employees

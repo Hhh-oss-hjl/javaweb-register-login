@@ -9,7 +9,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 管理端账号创建接口
@@ -58,5 +61,25 @@ public class EmployeeController {
     @GetMapping("/employee/{id}")
     public Result<Employee> getById(@PathVariable Long id) {
         return Result.success(employeeService.getById(id));
+    }
+
+    /**
+     * 按条件查账号列表（两个条件都可选）
+     *
+     * GET /admin/employees                     → 不传条件，查全部
+     * GET /admin/employees?name=王              → 只按姓名模糊匹配
+     * GET /admin/employees?status=0            → 只按状态等值匹配（0 禁用 / 1 启用）
+     * GET /admin/employees?name=王&status=1    → 两个条件同时生效
+     *
+     * 注意 @RequestParam(required = false)：
+     *   required 默认是 true，不传参数 Spring 会直接返回 400；
+     *   这里两个参数都必须设成 false，才能做到「不传就不按它过滤」。
+     * 返回值同样是 Result<List<Employee>>，Service 已把 password 哈希抹掉。
+     */
+    @GetMapping("/employees")
+    public Result<List<Employee>> list(
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) Integer status) {
+        return Result.success(employeeService.list(name, status));
     }
 }
