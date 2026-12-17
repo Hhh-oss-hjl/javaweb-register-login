@@ -71,4 +71,22 @@
         where username = #{username}
         <if test="excludeId != null">and id != #{excludeId}</if>
     </select>
+
+    <!--
+      批量停用：<foreach> 把 Service 传来的 id 列表展开成 (4, 5, 6)，
+      open/close 负责括号、separator 负责逗号、item 是在循环体里引用当前元素的名字。
+      空集合会在 Service 层被挡住 —— 否则这里会拼出 where id in ()，直接 SQL 语法错误。
+      status 直接写死 0，不接收前端传值，避免「批量停用」被改成「批量启用」。
+      最后加 and status != 0：已经停用的账号不再更新（update_time 也不变），
+      这样重复调用返回的影响行数是 0，接口整体是幂等的。
+    -->
+    <update id="disableByIds">
+        update employee
+        set status = 0, update_time = now()
+        where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        and status != 0
+    </update>
 </mapper>

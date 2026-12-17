@@ -13,6 +13,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -179,5 +180,31 @@ public class EmployeeService {
         List<Employee> list = employeeMapper.list(keyword, status);
         list.forEach(e -> e.setPassword(null));
         return list;
+    }
+
+    /**
+     * 批量停用账号
+     *
+     * 请求体里的 id 可能重复、可能夹着 null：先去重、丢掉 null，
+     * 否则 <foreach> 会把同一行写两遍；空集合直接按参数错误挡住，
+     * 避免拼出 where id in () 这种 SQL 语法错误。
+     *
+     * 返回实际被改动的行数：已经是停用状态（status=0）的账号不会被再次计数，
+     * 所以同一个请求重复执行两次，第二次会返回 0 —— 幂等。
+     */
+    public int disable(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException("请选择要停用的账号");
+        }
+        List<Long> cleanIds = new ArrayList<>();
+        for (Long id : ids) {
+            if (id != null && !cleanIds.contains(id)) {
+                cleanIds.add(id);
+            }
+        }
+        if (cleanIds.isEmpty()) {
+            throw new BusinessException("请选择要停用的账号");
+        }
+        return employeeMapper.disableByIds(cleanIds);
     }
 }

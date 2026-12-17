@@ -11,7 +11,7 @@
 ```
 注册登录教学源码/
 ├── README.md                    ← 你正在看的文件
-├── api.http                     ← 28 条现成的测试请求，点一下就能发
+├── api.http                     ← 33 条现成的测试请求，点一下就能发
 ├── pom.xml                      ← Maven 依赖（Spring Boot 3.2.5 + MyBatis + JWT + BCrypt）
 ├── sql/auth.sql                 ← 建库建表 + 演示账号，执行一次即可
 ├── frontend/request.js          ← 前端 axios 封装：令牌怎么带上、401 怎么兜底
@@ -153,6 +153,34 @@ public Result<List<Employee>> list(@RequestParam(required = false) String name,
 
 返回值在 Service 里统一把 `password` 哈希抹掉了，和 `getById` 保持一致。
 运行结果（四种组合的请求与返回）见 `docs/运行结果.md`。
+
+### 批量停用：一次把多个账号停掉
+
+`PUT /admin/employees/disable`，请求体是账号 id 的数组（JSON），例如 `[4, 5]`：
+
+```java
+// Controller：@RequestBody 把 JSON 数组直接绑成 List<Long>
+@PutMapping("/employees/disable")
+public Result<Integer> disable(@RequestBody List<Long> ids) {
+    return Result.success("批量停用成功", employeeService.disable(ids));
+}
+```
+
+```xml
+<!-- XML：<foreach> 把 id 列表展开成 4, 5，拼成 where id in (4, 5) -->
+<update id="disableByIds">
+    update employee
+    set status = 0, update_time = now()
+    where id in
+    <foreach collection="ids" item="id" open="(" separator="," close=")">
+        #{id}
+    </foreach>
+</update>
+```
+
+- 空数组、`null` 都在 Service 里按参数错误返回 400 —— 否则会拼出 `in ()` 的 SQL 语法错误；
+- 重复 id 会先去重；`status` 在 SQL 里直接写死 0，不接受前端传值，避免「批量停用」被人改成「批量启用」；
+- 返回值 `data` 是实际改动的行数，重复调用是幂等的（第二次返回 0）。
 
 ### 响应码约定（统一响应版本）
 

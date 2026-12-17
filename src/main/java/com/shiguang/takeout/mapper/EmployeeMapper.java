@@ -40,4 +40,12 @@ public interface EmployeeMapper {
      * 多个参数必须加 @Param：XML 里的 #{name} / #{status} 靠这个名字取到对应的值。
      */
     List<Employee> list(@Param("name") String name, @Param("status") Integer status);
+
+    /**
+     * 批量停用：把 id 在集合里的账号 status 统一置 0
+     *
+     * 返回实际被改动的行数。ids 由 Service 保证非空、无重复，
+     * XML 里用 <foreach> 把列表展开成 in (1, 2, 3)。
+     */
+    int disableByIds(@Param("ids") List<Long> ids);
 }

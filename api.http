@@ -291,3 +291,54 @@ token: {{adminToken}}
 ### 28. 列表查询 —— 不带令牌
 # 期望：code=401，msg=登录已失效，请重新登录
 GET {{host}}/admin/employees
+
+
+# ------------------------------------------------------------
+# 批量停用（第 29～33 条）
+# PUT /admin/employees/disable，请求体是账号 id 的数组
+# 3 条正常路径 + 2 条异常路径
+# ------------------------------------------------------------
+
+### 29. 批量停用 —— 停用王五（id=4）
+# 期望：code=200，data=1（实际改动 1 行，王五 status 变为 0）
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[4]
+
+
+### 30. 批量停用 —— 同一个请求再发一次（幂等）
+# 期望：code=200，data=0（status 已经是 0，不会重复计数）
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[4]
+
+
+### 31. 批量停用 —— 不存在的 id
+# 期望：code=200，data=0（不报错，只是匹配不到任何行）
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[999]
+
+
+### 32. 批量停用 —— 空数组（异常路径 1）
+# 期望：code=400，msg=请选择要停用的账号
+# ★ 不校验的话 <foreach> 会拼出 where id in ()，直接 SQL 语法错误
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[]
+
+
+### 33. 批量停用 —— 不带令牌（异常路径 2）
+# 期望：code=401，msg=登录已失效，请重新登录
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+
+[4]

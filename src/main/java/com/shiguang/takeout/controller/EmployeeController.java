@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -81,5 +82,21 @@ public class EmployeeController {
             @RequestParam(required = false) String name,
             @RequestParam(required = false) Integer status) {
         return Result.success(employeeService.list(name, status));
+    }
+
+    /**
+     * 批量停用账号
+     *
+     * 请求示例（要带 token）：
+     *   PUT /admin/employees/disable
+     *   Content-Type: application/json
+     *   [4, 5]
+     *
+     * 请求体是账号 id 的数组；空数组没有「要停谁」的信息，Service 会按参数错误返回 400。
+     * 返回的 data 是实际被改动的行数（已经是停用状态的账号不会重复计数，重复调用是幂等的）。
+     */
+    @PutMapping("/employees/disable")
+    public Result<Integer> disable(@RequestBody List<Long> ids) {
+        return Result.success("批量停用成功", employeeService.disable(ids));
     }
 }
