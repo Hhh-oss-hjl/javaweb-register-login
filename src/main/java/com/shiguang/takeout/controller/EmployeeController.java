@@ -3,6 +3,7 @@ package com.shiguang.takeout.controller;
 import com.shiguang.takeout.common.Result;
 import com.shiguang.takeout.entity.Employee;
 import com.shiguang.takeout.service.EmployeeService;
+import com.shiguang.takeout.vo.BatchDisableVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -92,11 +93,13 @@ public class EmployeeController {
      *   Content-Type: application/json
      *   [4, 5]
      *
-     * 请求体是账号 id 的数组；空数组没有「要停谁」的信息，Service 会按参数错误返回 400。
-     * 返回的 data 是实际被改动的行数（已经是停用状态的账号不会重复计数，重复调用是幂等的）。
+     * 请求体是账号 id 的数组；空数组、非正整数、超过 100 条、停用当前登录账号，
+     * 都会在 Service 里按业务规则拦下并返回 400。
+     * 返回的 data.updatedCount 是实际被更新的行数（已经停用的账号不再计数，
+     * 同一批 id 重复调用第二次会返回 0）。
      */
     @PutMapping("/employees/disable")
-    public Result<Integer> disable(@RequestBody List<Long> ids) {
+    public Result<BatchDisableVO> disable(@RequestBody List<Long> ids) {
         return Result.success("批量停用成功", employeeService.disable(ids));
     }
 }

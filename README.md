@@ -11,7 +11,7 @@
 ```
 注册登录教学源码/
 ├── README.md                    ← 你正在看的文件
-├── api.http                     ← 33 条现成的测试请求，点一下就能发
+├── api.http                     ← 37 条现成的测试请求，点一下就能发
 ├── pom.xml                      ← Maven 依赖（Spring Boot 3.2.5 + MyBatis + JWT + BCrypt）
 ├── sql/auth.sql                 ← 建库建表 + 演示账号，执行一次即可
 ├── frontend/request.js          ← 前端 axios 封装：令牌怎么带上、401 怎么兜底
@@ -161,26 +161,41 @@ public Result<List<Employee>> list(@RequestParam(required = false) String name,
 ```java
 // Controller：@RequestBody 把 JSON 数组直接绑成 List<Long>
 @PutMapping("/employees/disable")
-public Result<Integer> disable(@RequestBody List<Long> ids) {
+public Result<BatchDisableVO> disable(@RequestBody List<Long> ids) {
     return Result.success("批量停用成功", employeeService.disable(ids));
 }
 ```
 
 ```xml
-<!-- XML：<foreach> 把 id 列表展开成 4, 5，拼成 where id in (4, 5) -->
+<!-- XML：<foreach> 只生成 in (?, ?) 中的参数位置，整批一条 UPDATE -->
 <update id="disableByIds">
     update employee
     set status = 0, update_time = now()
-    where id in
-    <foreach collection="ids" item="id" open="(" separator="," close=")">
-        #{id}
-    </foreach>
+    where status = 1
+    <choose>
+        <when test="ids != null and ids.size() > 0">
+            and id in
+            <foreach collection="ids" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </when>
+        <otherwise>
+            and 1 = 0
+        </otherwise>
+    </choose>
 </update>
 ```
 
-- 空数组、`null` 都在 Service 里按参数错误返回 400 —— 否则会拼出 `in ()` 的 SQL 语法错误；
-- 重复 id 会先去重；`status` 在 SQL 里直接写死 0，不接受前端传值，避免「批量停用」被人改成「批量启用」；
-- 返回值 `data` 是实际改动的行数，重复调用是幂等的（第二次返回 0）。
+业务规则（全部在 `EmployeeService.disable` 里，按顺序校验）：
+
+- id 列表不能为空、单批不超过 100 条；
+- 每一项必须是正整数，重复 id 先去掉；
+- 操作人（当前登录账号）必须仍存在且处于启用状态（被停用的管理员，旧令牌也不能再操作）；
+- 不能停用当前登录的账号自己；
+- 空列表会在 Service 被拒；XML 再用 `and 1 = 0` 兜底，避免拼出 `in ()`；
+- `status` 在 SQL 里直接写死 0，不接受前端传值，避免「批量停用」被改成「批量启用」。
+
+响应：`data.updatedCount` 是**实际更新行数**，不是传入的 id 数；已停用的、不存在的 id 不计数，同一批再调一次返回 0（幂等）。
 
 ### 响应码约定（统一响应版本）
 

@@ -1,1 +1,1 @@
-{"code":200,"msg":"操作成功","data":{"id":5,"username":"batchtest1","password":null,"name":"批测甲","phone":"13800000011","role":"EMPLOYEE","status":0,"createTime":"2026-12-17 10:08:25","updateTime":"2026-12-17 10:09:12"}}
+{"code":200,"msg":"操作成功","data":{"id":7,"username":"batchtest1","password":null,"name":"批测甲","phone":"13800000011","role":"EMPLOYEE","status":0,"createTime":"2026-12-17 10:33:54","updateTime":"2026-12-17 10:34:02"}}

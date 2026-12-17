@@ -294,13 +294,15 @@ GET {{host}}/admin/employees
 
 
 # ------------------------------------------------------------
-# 批量停用（第 29～33 条）
+# 批量停用（第 29～37 条）
 # PUT /admin/employees/disable，请求体是账号 id 的数组
-# 3 条正常路径 + 2 条异常路径
+# 规则：列表非空、每项正整数、单批不超过 100 条、
+#       操作人仍启用、不能停用当前登录账号、重复 id 去重
+# 响应 data.updatedCount 是实际更新的行数，不是传入的 id 数
 # ------------------------------------------------------------
 
 ### 29. 批量停用 —— 停用王五（id=4）
-# 期望：code=200，data=1（实际改动 1 行，王五 status 变为 0）
+# 期望：code=200，data.updatedCount=1（王五 status 由 1 变成 0）
 PUT {{host}}/admin/employees/disable
 Content-Type: application/json
 token: {{adminToken}}
@@ -309,7 +311,7 @@ token: {{adminToken}}
 
 
 ### 30. 批量停用 —— 同一个请求再发一次（幂等）
-# 期望：code=200，data=0（status 已经是 0，不会重复计数）
+# 期望：code=200，data.updatedCount=0（已经是停用状态，不再更新）
 PUT {{host}}/admin/employees/disable
 Content-Type: application/json
 token: {{adminToken}}
@@ -318,7 +320,7 @@ token: {{adminToken}}
 
 
 ### 31. 批量停用 —— 不存在的 id
-# 期望：code=200，data=0（不报错，只是匹配不到任何行）
+# 期望：code=200，data.updatedCount=0（不报错，只是匹配不到行）
 PUT {{host}}/admin/employees/disable
 Content-Type: application/json
 token: {{adminToken}}
@@ -342,3 +344,40 @@ PUT {{host}}/admin/employees/disable
 Content-Type: application/json
 
 [4]
+
+
+### 34. 批量停用 —— 非正整数（异常路径 3）
+# 期望：code=400，msg=账号编号必须为正整数
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[0, -1]
+
+
+### 35. 批量停用 —— 单批超过 100 条（异常路径 4）
+# 期望：code=400，msg=单次最多停用 100 个账号
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+
+
+### 36. 批量停用 —— 停用当前登录的账号自己（异常路径 5）
+# 期望：code=400，msg=不能停用当前登录的账号
+# ★ 当前登录的是 admin（id=1），把自己停掉就再也登不进来了
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[1]
+
+
+### 37. 批量停用 —— 请求体不是数组（异常路径 6）
+# 期望：code=400，msg=请求参数缺失或格式不正确
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+{"ids":[4]}

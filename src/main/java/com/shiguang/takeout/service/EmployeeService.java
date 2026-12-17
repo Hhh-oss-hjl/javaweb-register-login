@@ -1,5 +1,6 @@
 package com.shiguang.takeout.service;
 
+import com.shiguang.takeout.common.BaseContext;
 import com.shiguang.takeout.common.BusinessException;
 import com.shiguang.takeout.common.JwtUtil;
 import com.shiguang.takeout.common.ResultCode;
@@ -8,6 +9,7 @@ import com.shiguang.takeout.dto.PasswordDTO;
 import com.shiguang.takeout.entity.Employee;
 import com.shiguang.takeout.mapper.EmployeeMapper;
 import com.shiguang.takeout.vo.AdminLoginVO;
+import com.shiguang.takeout.vo.BatchDisableVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -185,26 +187,48 @@ public class EmployeeService {
     /**
      * 批量停用账号
      *
-     * 请求体里的 id 可能重复、可能夹着 null：先去重、丢掉 null，
-     * 否则 <foreach> 会把同一行写两遍；空集合直接按参数错误挡住，
-     * 避免拼出 where id in () 这种 SQL 语法错误。
+     * 规则（按顺序）：
+     *   1. id 列表不能为空，单批不超过 100 条；
+     *   2. 每个 id 必须是正整数，重复的 id 去重；
+     *   3. 操作人（当前登录账号）必须还存在且仍处于启用状态；
+     *   4. 不能停用当前登录的账号自己；
+     *   5. 交给 Mapper 用一条 UPDATE 完成，返回实际更新行数。
      *
-     * 返回实际被改动的行数：已经是停用状态（status=0）的账号不会被再次计数，
-     * 所以同一个请求重复执行两次，第二次会返回 0 —— 幂等。
+     * 返回 BatchDisableVO：updatedCount 是实际改成停用的行数，不是传入的 id 数。
      */
-    public int disable(List<Long> ids) {
+    public BatchDisableVO disable(List<Long> ids) {
+        // 1. 列表非空、单批上限
         if (ids == null || ids.isEmpty()) {
             throw new BusinessException("请选择要停用的账号");
         }
+        if (ids.size() > 100) {
+            throw new BusinessException("单次最多停用 100 个账号");
+        }
+
+        // 2. 每项必须是正整数，并顺便去重
         List<Long> cleanIds = new ArrayList<>();
         for (Long id : ids) {
-            if (id != null && !cleanIds.contains(id)) {
+            if (id == null || id <= 0) {
+                throw new BusinessException("账号编号必须为正整数");
+            }
+            if (!cleanIds.contains(id)) {
                 cleanIds.add(id);
             }
         }
-        if (cleanIds.isEmpty()) {
-            throw new BusinessException("请选择要停用的账号");
+
+        // 3. 操作人仍然启用：被停用的管理员，手里的旧令牌也不能再操作
+        Long currentId = BaseContext.getCurrentId();
+        Employee operator = currentId == null ? null : employeeMapper.getById(currentId);
+        if (operator == null || operator.getStatus() == null || operator.getStatus() != 1) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "当前登录账号已被停用，请重新登录");
         }
-        return employeeMapper.disableByIds(cleanIds);
+
+        // 4. 不能停用当前登录账号自己（否则会把自己锁在外面）
+        if (cleanIds.contains(currentId)) {
+            throw new BusinessException("不能停用当前登录的账号");
+        }
+
+        // 5. 一条 UPDATE 把选中的启用账号批量置 0
+        return new BatchDisableVO(employeeMapper.disableByIds(cleanIds));
     }
 }
