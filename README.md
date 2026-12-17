@@ -11,7 +11,7 @@
 ```
 注册登录教学源码/
 ├── README.md                    ← 你正在看的文件
-├── api.http                     ← 24 条现成的测试请求，点一下就能发
+├── api.http                     ← 28 条现成的测试请求，点一下就能发
 ├── pom.xml                      ← Maven 依赖（Spring Boot 3.2.5 + MyBatis + JWT + BCrypt）
 ├── sql/auth.sql                 ← 建库建表 + 演示账号，执行一次即可
 ├── frontend/request.js          ← 前端 axios 封装：令牌怎么带上、401 怎么兜底
@@ -36,9 +36,11 @@
     │   ├── vo/            AdminLoginVO、UserLoginVO（返回数据）
     │   ├── mapper/        EmployeeMapper、UserMapper（接口）
     │   ├── service/       ★ EmployeeService、UserAuthService（业务逻辑都在这）
+    │   │                   SmsCodeService（练习 1：随机验证码的生成与校验）
+    │   │                   LoginAttemptService（练习 2：失败计数与锁定）
     │   └── controller/    AdminAuthController、UserAuthController、EmployeeController
     └── resources/
-        ├── application.yml            端口、数据库、JWT 密钥、演示验证码
+        ├── application.yml            端口、数据库、JWT 密钥、验证码有效期、失败锁定策略
         └── mapper/*.xml               SQL 语句
 ```
 
@@ -160,9 +162,10 @@ public Result<List<Employee>> list(@RequestParam(required = false) String name,
 |---|---|---|
 | 200 | 成功 | 登录成功、查询成功 |
 | 400 | 参数不合法 | 用户名为空、手机号格式错误、请求体缺失 |
-| 4001 | 账号或密码错误 | 密码错误、账号不存在（两者共用，防账号枚举） |
+| 4001 | 账号或密码错误 | 密码错误、账号不存在（共用 4001，防账号枚举） |
 | 4002 | 账号已停用 | status = 0 |
 | 4003 | 验证码错误 | 用户端验证码不对 |
+| 4005 | 账号被临时锁定 | 连续失败次数超限（练习 2 的登录锁） |
 | 4009 | 数据重复 | 并发注册同一手机号（唯一索引兜底） |
 | 401 | 未登录 / 令牌失效 | 不带 token 访问受保护接口 |
 | 500 | 服务器内部错误 | 未预料异常 |
@@ -358,15 +361,45 @@ UNIQUE KEY uk_user_phone (phone)
 
 ## 五、动手练习（由易到难）
 
-### 练习 1：把验证码改成真的随机
+### 练习 1：把验证码改成真的随机 ✅ 已完成
 现在 `sendCode()` 固定返回 `123456`。改成生成 6 位随机数，并且不再把验证码返回给前端（打印到控制台代替发短信）。
 
 提示：`String.format("%06d", new Random().nextInt(1000000))`
 
-### 练习 2：加登录失败次数限制
+**实现说明**（新增 `service/SmsCodeService.java`）：
+
+| 改造点 | 改造前 | 改造后 |
+|---|---|---|
+| 验证码来源 | `application.yml` 里的 `demo-sms-code: "123456"` | `SecureRandom` 生成的 6 位随机数，每次不同 |
+| 服务端是否保存 | 不保存，直接和配置值比对 | 按手机号存进 `ConcurrentHashMap`，5 分钟有效期 |
+| 是否返回前端 | 响应体里带 `{"code":"123456"}` | 只回「验证码已发送」，验证码只打印在服务端控制台 |
+| 是否可重复使用 | 可以，永远有效 | 一次性，校验通过立即作废 |
+
+日志形如：`【模拟短信】手机号 13800001111 收到的验证码是 047261（5 分钟内有效，不会返回给前端）`。
+
+### 练习 2：加登录失败次数限制 ✅ 已完成
 现在可以无限次试密码。加一个限制：同一账号 5 分钟内失败 5 次就锁定。
 
 提示：用 `ConcurrentHashMap<String, Integer>` 存失败次数，成功登录后清零。
+
+**实现说明**（新增 `service/LoginAttemptService.java`，管理端 `EmployeeService.login()` 与用户端 `UserAuthService.login()` 都已接入）：
+
+- 计数键：管理端 `admin:账号`、用户端 `user:手机号`，两端各算各的，互不影响；
+- 窗口：从**第一次失败**开始算 5 分钟，窗口内攒够 5 次才锁定，过了窗口计数自动清零；
+- 锁定：5 分钟，锁定期内**连密码都不比对**，直接返回「账号已锁定，请 XXX 秒后再试」；
+- 清零：登录成功后计数清零，避免「昨天错 2 次 + 今天错 3 次」被误锁；
+- 并发安全：计数放在 `ConcurrentHashMap` 的 `compute()` 里，多线程同时失败也不会丢更新；
+- 不泄露账号是否存在：「账号不存在」和「密码错误」都走同一个 `fail()` 出口，报错文案（含剩余次数）完全一致。
+
+可配置项（`application.yml`）：
+
+```yaml
+takeout:
+  login-limit:
+    max-fail-count: 5     # 连续失败几次锁定
+    window: 300000        # 计数窗口 5 分钟
+    lock: 300000          # 锁定时长 5 分钟
+```
 
 ### 练习 3：加一个用户端退出登录
 写 `POST /user/logout`。

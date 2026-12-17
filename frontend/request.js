@@ -67,7 +67,7 @@ request.interceptors.response.use(
       return Promise.reject(new Error('登录已失效'))
     }
 
-    // 其余业务失败（400 参数错误、4001 账号或密码错误、4002 禁用……）：弹出后端给的提示语
+    // 其余业务失败（400 参数错误、4001 账号或密码错误、4005 锁定……）：弹出后端给的提示语
     ElMessage.error(res.msg || '操作失败')
     return Promise.reject(new Error(res.msg || '操作失败'))
   },

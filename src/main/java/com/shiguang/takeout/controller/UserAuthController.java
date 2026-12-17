@@ -10,8 +10,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
-
 /**
  * 用户端认证接口（手机号 + 验证码，首次登录自动注册）
  */
@@ -25,13 +23,15 @@ public class UserAuthController {
     /**
      * 发送验证码
      *
-     * 演示环境直接把验证码返回给前端，方便学生用任意手机号跑通流程。
-     * 真实项目必须改成发短信，绝不能把验证码放在响应里。
+     * ★ README 练习 1 的改动：
+     *   改造前把验证码塞进响应体返回给前端，等于把「万能用验证码」告诉了所有人；
+     *   改造后只回一句「验证码已发送」，验证码本身只打印在服务端控制台。
+     *   演示项目没有短信通道，所以「查收短信」这一步换成「看 IDEA 控制台」。
      */
     @PostMapping("/sendCode")
-    public Result<Map<String, String>> sendCode(@RequestParam String phone) {
-        String code = userAuthService.sendCode(phone);
-        return Result.success("验证码已发送（演示环境固定为 " + code + "）", Map.of("code", code));
+    public Result<Void> sendCode(@RequestParam String phone) {
+        userAuthService.sendCode(phone);
+        return Result.success("验证码已发送（演示环境不发短信，请查看服务端控制台的【模拟短信】日志）", null);
     }
 
     /**

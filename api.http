@@ -8,6 +8,8 @@
 #    4. 再点第 2 条，观察「带令牌」和「不带令牌」的区别
 #
 #  没有 IDEA 也可以用 curl，每条请求下面都附了 curl 命令
+#
+#  ★ README 练习 1、练习 2 已完成，第 11~15 条和文末「练习验证」区的期望值已同步更新
 ####################################################################
 
 @host = http://localhost:8090
@@ -15,6 +17,9 @@
 # 登录成功后把返回的 token 粘到这里（很长的一串，以 eyJ 开头）
 @adminToken = 请替换成登录返回的token
 @userToken = 请替换成用户登录返回的token
+
+# 练习 1 之后验证码是随机的，每次发都不一样，只能从控制台的【模拟短信】日志里抄
+@userCode = 请替换成控制台打印的验证码
 
 
 ### 1. 管理端登录 —— 账号密码正确
@@ -31,7 +36,8 @@ Content-Type: application/json
 
 
 ### 2. 管理端登录 —— 密码错误
-# 期望：code=4001，msg=账号或密码错误
+# 期望：code=4001，msg=账号或密码错误，还可以尝试 4 次
+# ★ 练习 2 之后多了「还可以尝试 N 次」，N 会随失败次数递减
 POST {{host}}/admin/login
 Content-Type: application/json
 
@@ -42,7 +48,7 @@ Content-Type: application/json
 
 
 ### 3. 管理端登录 —— 账号不存在
-# 期望：code=4001，msg 同样是「账号或密码错误」
+# 期望：code=4001，msg 同样是「账号或密码错误，还可以尝试 4 次」
 # ★ 对比第 2 条：两条错误信息一模一样，这就是防「账号枚举」
 POST {{host}}/admin/login
 Content-Type: application/json
@@ -126,8 +132,10 @@ token: {{adminToken}}
 }
 
 
-### 11. 用户端发验证码
-# 期望：code=200，演示环境直接把验证码 123456 返回
+### 11. 用户端发验证码（练习 1：验证码真的随机了）
+# 期望：code=200，msg=验证码已发送（演示环境不发短信，请查看服务端控制台的【模拟短信】日志）
+# ★ 响应体里已经没有 code 字段了 —— 改造前这里会把 123456 直接返回给前端
+# ★ 真正的验证码在 IDEA 控制台的【模拟短信】日志里，形如「手机号 13800001111 收到的验证码是 047261」
 POST {{host}}/user/sendCode?phone=13800001111
 
 
@@ -138,12 +146,13 @@ POST {{host}}/user/sendCode?phone=12345
 
 ### 13. 用户端登录 —— 第一次（自动注册）
 # 期望：code=200，msg=欢迎新用户，已自动注册，isNewUser=true
+# ★ code 填控制台里刚打印的那个 6 位随机数
 POST {{host}}/user/login
 Content-Type: application/json
 
 {
   "phone": "13800001111",
-  "code": "123456"
+  "code": "{{userCode}}"
 }
 
 
@@ -155,12 +164,13 @@ Content-Type: application/json
 
 {
   "phone": "13800001111",
-  "code": "123456"
+  "code": "{{userCode}}"
 }
 
 
 ### 15. 用户端登录 —— 验证码错误
-# 期望：code=4003，msg=验证码不正确
+# 期望：code=4003，msg=验证码不正确，还可以尝试 4 次
+# 说明：验证码是一次性的，登录成功后那条码就作废了，得重新发一次
 POST {{host}}/user/login
 Content-Type: application/json
 
@@ -181,48 +191,103 @@ token: {{userToken}}
 GET {{host}}/user/info
 token: {{adminToken}}
 
-### 18. 按编号查账号
+
+####################################################################
+#  练习验证区：README 练习 1、练习 2 的效果测试
+####################################################################
+
+### 18. 【练习 2】连续输错密码，观察剩余次数递减
+# 依次点 5 次，期望 msg 依次为：
+#   账号或密码错误，还可以尝试 4 次
+#   账号或密码错误，还可以尝试 3 次
+#   账号或密码错误，还可以尝试 2 次
+#   账号或密码错误，还可以尝试 1 次
+#   密码连续错误 5 次，账号已锁定 5 分钟
+POST {{host}}/admin/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "wrong"
+}
+
+
+### 19. 【练习 2】锁定期间用正确密码也登不进去
+# 期望：code=4005，msg=密码错误次数过多，账号已锁定，请 XXX 秒后再试
+# ★ 说明锁是「按账号」的，跟密码对不对无关 —— 爆破的口子被堵住了
+POST {{host}}/admin/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "123456"
+}
+
+
+### 20. 【练习 2】换一个没被锁的账号，登录照常成功
+# 期望：code=200，登录成功（manager / 123456）
+# ★ 一个账号被锁不影响别人，避免「锁一个人的号拖垮整个门店」
+POST {{host}}/admin/login
+Content-Type: application/json
+
+{
+  "username": "manager",
+  "password": "123456"
+}
+
+
+### 21. 【练习 2】等 5 分钟后再用正确密码登录
+# 期望：code=200，登录成功 —— 锁定到期后自动恢复，失败计数也一起清零
+POST {{host}}/admin/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "123456"
+}
+
+### 22. 按编号查账号
 # 期望：code=200，data 里是该账号信息（password 已被抹掉）
 GET {{host}}/admin/employee/3
 token: {{adminToken}}
 
 
-### 19. 按编号查账号 —— 编号不存在
+### 23. 按编号查账号 —— 编号不存在
 # 期望：code=200，data=null（不是 500）
 GET {{host}}/admin/employee/999
 token: {{adminToken}}
 
 
 # ------------------------------------------------------------
-# 带可选条件的列表查询（第 20～24 条）
+# 带可选条件的列表查询（第 24～28 条）
 # 两个参数都可选：不传 = 不按这个条件过滤
 # 四种组合都要对：都不传→全部；只传 name→模糊；只传 status→等值；都传→同时生效
 # ------------------------------------------------------------
 
-### 20. 列表查询 —— 两个条件都不传
+### 24. 列表查询 —— 两个条件都不传
 # 期望：code=200，data 是全部员工（按 id 升序），password 已被抹掉
 GET {{host}}/admin/employees
 token: {{adminToken}}
 
 
-### 21. 列表查询 —— 只传 name（姓名模糊匹配）
+### 25. 列表查询 —— 只传 name（姓名模糊匹配）
 # 期望：code=200，只返回姓名里包含「王」的账号
 GET {{host}}/admin/employees?name=王
 token: {{adminToken}}
 
 
-### 22. 列表查询 —— 只传 status（状态等值匹配）
+### 26. 列表查询 —— 只传 status（状态等值匹配）
 # 期望：code=200，只返回 status 等于该值的账号（0 禁用 / 1 启用）
 GET {{host}}/admin/employees?status=0
 token: {{adminToken}}
 
 
-### 23. 列表查询 —— name 和 status 都传
+### 27. 列表查询 —— name 和 status 都传
 # 期望：code=200，两个条件同时生效（姓名含「管理」且状态为 1）
 GET {{host}}/admin/employees?name=管理&status=1
 token: {{adminToken}}
 
 
-### 24. 列表查询 —— 不带令牌
+### 28. 列表查询 —— 不带令牌
 # 期望：code=401，msg=登录已失效，请重新登录
 GET {{host}}/admin/employees

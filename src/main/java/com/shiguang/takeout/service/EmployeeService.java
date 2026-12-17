@@ -29,9 +29,13 @@ public class EmployeeService {
     private final BCryptPasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
+    /** 登录失败次数限制（README 练习 2 新增） */
+    private final LoginAttemptService loginAttemptService;
+
     /**
-     * 登录：四道关卡，缺一不可
+     * 登录：五道关卡，缺一不可
      *
+     * ⓪ 这个账号是不是还在锁定中（练习 2 新增，放在最前面）
      * ① 账号存在吗
      * ② 密码对得上吗
      * ③ 账号被停用了吗
@@ -40,19 +44,33 @@ public class EmployeeService {
      * 注意 ① 和 ② 的报错文案完全一样 —— 这是刻意的。
      * 如果 ① 提示「账号不存在」、② 提示「密码错误」，攻击者就能靠报错差异
      * 一个个试出哪些账号是真实存在的（这叫「账号枚举」）。
+     * 现在两处都走同一个 fail() 方法，连「还可以尝试 N 次」都一模一样，
+     * 所以即使加了失败次数限制，也依然不泄露账号是否存在。
      */
     public AdminLoginVO login(AdminLoginDTO dto) {
+        String username = dto.getUsername().trim();
+        String limitKey = "admin:" + username;
+
+        // ⓪ 先看是否被锁。锁定期间直接挡回去，连密码都不比对，
+        //    否则攻击者可以继续用「密码对不对」的耗时差异做判断
+        if (loginAttemptService.isLocked(limitKey)) {
+            throw new BusinessException(ResultCode.ACCOUNT_LOCKED, "密码错误次数过多，账号已锁定，请 "
+                    + loginAttemptService.lockRemainingSeconds(limitKey) + " 秒后再试");
+        }
+
         // ① 查账号。trim() 去掉用户误输入的首尾空格
-        Employee employee = employeeMapper.getByUsername(dto.getUsername().trim());
+        Employee employee = employeeMapper.getByUsername(username);
         if (employee == null) {
-            // code = 4001：账号不存在和密码错误用同一个码、同一句提示，防止账号枚举
-            throw new BusinessException(ResultCode.PASSWORD_ERROR, "账号或密码错误");
+            throw fail(limitKey, "账号或密码错误");
         }
 
         // ② 校验密码：不是解密比对，而是把明文再算一遍哈希，比较结果
         if (!passwordEncoder.matches(dto.getPassword(), employee.getPassword())) {
-            throw new BusinessException(ResultCode.PASSWORD_ERROR, "账号或密码错误");
+            throw fail(limitKey, "账号或密码错误");
         }
+
+        // 密码正确 —— 说明是本人，失败计数清零（否则「昨天错 2 次 + 今天错 3 次」会误锁）
+        loginAttemptService.recordSuccess(limitKey);
 
         // ③ 校验状态：密码对了，但账号可能已被管理员停用
         if (employee.getStatus() != null && employee.getStatus() == 0) {
@@ -62,6 +80,24 @@ public class EmployeeService {
         // ④ 签发令牌。用管理端密钥签名，用户端接口验不过
         String token = jwtUtil.createAdminToken(employee.getId(), employee.getUsername(), employee.getName());
         return new AdminLoginVO(token, employee.getId(), employee.getUsername(), employee.getName(), employee.getRole());
+    }
+
+    /**
+     * 记一次失败并组装异常（练习 2）
+     *
+     * 把「记账 + 拼文案」收在一个方法里，是为了让「账号不存在」和「密码错误」
+     * 两条分支走到同一个出口，报错文案才不会因为手滑写出差异。
+     *
+     * @param limitKey 计数键，形如 admin:admin
+     * @param message  基础文案，两条分支都传「账号或密码错误」
+     */
+    private BusinessException fail(String limitKey, String message) {
+        LoginAttemptService.FailureState state = loginAttemptService.recordFailure(limitKey);
+        if (state.locked()) {
+            return new BusinessException(ResultCode.ACCOUNT_LOCKED, "密码连续错误 " + state.failCount() + " 次，账号已锁定 "
+                    + state.lockRemainingSeconds() / 60 + " 分钟");
+        }
+        return new BusinessException(ResultCode.PASSWORD_ERROR, message + "，还可以尝试 " + state.remaining() + " 次");
     }
 
     /** 查当前登录人。返回前把密码哈希抹掉，避免跟着响应泄露出去 */
@@ -133,10 +169,14 @@ public class EmployeeService {
      * 不传 = 不按这个条件过滤，所以「都不传」自然就是查全部，
      * 「只传一个」就是按这一个条件过滤，不需要为每种组合单独写一个方法。
      *
+     * 姓名先去掉首尾空格再拿去匹配：用户从页面输入框里多打了一个空格，
+     * 不应该因此查不到人。空串/全空格的 name 交给 XML 里的 name != '' 判断忽略掉。
+     *
      * 返回前统一抹掉 password 哈希 —— 列表里同样不能泄露密码，和 getById 保持一致。
      */
     public List<Employee> list(String name, Integer status) {
-        List<Employee> list = employeeMapper.list(name, status);
+        String keyword = name == null ? null : name.trim();
+        List<Employee> list = employeeMapper.list(keyword, status);
         list.forEach(e -> e.setPassword(null));
         return list;
     }
