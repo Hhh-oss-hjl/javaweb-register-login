@@ -2,7 +2,7 @@
 
 一个**能直接跑起来**的最小示例，只保留注册和登录的完整链路：登录校验 → 密码哈希 → 令牌签发 → 令牌校验 → 身份传递。
 
-去掉菜品、订单、购物车等业务代码，共 24 个 Java 文件，读完大约需要 2 小时。
+去掉菜品、订单、购物车等业务代码，共 28 个 Java 文件，读完大约需要 2 小时。
 
 ---
 
@@ -11,7 +11,7 @@
 ```
 注册登录教学源码/
 ├── README.md                    ← 你正在看的文件
-├── api.http                     ← 37 条现成的测试请求，点一下就能发
+├── api.http                     ← 42 条现成的测试请求，点一下就能发（含文末 D1～D5）
 ├── pom.xml                      ← Maven 依赖（Spring Boot 3.2.5 + MyBatis + JWT + BCrypt）
 ├── sql/auth.sql                 ← 建库建表 + 演示账号，执行一次即可
 ├── frontend/request.js          ← 前端 axios 封装：令牌怎么带上、401 怎么兜底
@@ -33,7 +33,7 @@
     │   │   └── UserTokenInterceptor.java   ★ 用户端令牌校验
     │   ├── entity/        Employee、User（两张表对应两个类）
     │   ├── dto/           AdminLoginDTO、UserLoginDTO、PasswordDTO（接收参数）
-    │   ├── vo/            AdminLoginVO、UserLoginVO（返回数据）
+    │   ├── vo/            AdminLoginVO、UserLoginVO、BatchDisableVO（返回数据）
     │   ├── mapper/        EmployeeMapper、UserMapper（接口）
     │   ├── service/       ★ EmployeeService、UserAuthService（业务逻辑都在这）
     │   │                   SmsCodeService（练习 1：随机验证码的生成与校验）
@@ -506,3 +506,34 @@ JWT 密钥太短了。HS256 要求至少 32 字节，把 `application.yml` 里�
 > 认证的本质，是一次可信的委托：你证明一次身份，服务器给你一张带签名的凭证；之后它不必记住你，却始终能认出你。
 
 如果只能记住一件事，请记住：**密码用 BCrypt 加盐哈希、令牌用密钥签名、每次请求都由拦截器验签，这三件事构成了登录的全部骨架。**
+
+---
+
+## 九、第二十五次作业交付：D1～D5 与可执行 jar
+
+### 1. 打包与独立启动
+
+在项目根目录执行：
+
+```bash
+mvn clean package
+java -jar target/auth-demo.jar --server.port=8081
+```
+
+`pom.xml` 已配置 `spring-boot-maven-plugin`，`package` 阶段会把依赖一起打进可执行 jar（`target/auth-demo.jar`），不需要再依赖 IDEA 运行。`--server.port=8081` 用来避开 IDEA 中正在占用 8090 的 `AuthApplication`。本次实测的完整过程见 [第二十五次作业验收](docs/第二十五次作业验收.md)。
+
+### 2. 五条交付用例
+
+`api.http` 末尾新增 **D1～D5**，其中 3 条正常路径、2 条异常路径：
+
+| 用例 | 请求 | 实际结果 |
+|---|---|---|
+| D1 正常：按编号查账号 | `GET /admin/employee/4` | `code=200`，`data.username=wangwu`，`password=null` |
+| D2 正常：列表组合条件 | `GET /admin/employees?name=王&status=1` | `code=200`，返回 1 条 wangwu |
+| D3 正常：批量停用 | `PUT /admin/employees/disable`，请求体 `[2, 4]` | `code=200`，`data.updatedCount=2` |
+| D4 异常：批量停用空数组 | `PUT /admin/employees/disable`，请求体 `[]` | `code=400`，`msg=请选择要停用的账号` |
+| D5 异常：编号不存在 | `GET /admin/employee/999` | `code=200`，`data=null`（不是 404/500） |
+
+> 参考作业的演示数据是 `id=3 → wangwu`、批量停用 `[4, 5]`；本仓库初始化数据中 `id=3` 是已停用账号，`wangwu` 是后来新增的 `id=4`。因此 D1/D3 做了等价的编号适配，接口行为一致。本项目沿用 `data.updatedCount` 返回实际更新行数。
+>
+> D1～D3 的前置条件：先完成登录并把 `data.token` 填到 `@adminToken`，且 `id=2`、`id=4` 的 `status` 都为 1。测试完成后应把这两条记录恢复为启用状态。

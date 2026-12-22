@@ -10,6 +10,7 @@
 #  没有 IDEA 也可以用 curl，每条请求下面都附了 curl 命令
 #
 #  ★ README 练习 1、练习 2 已完成，第 11~15 条和文末「练习验证」区的期望值已同步更新
+#  ★ 第二十五次作业需要提交的 D1～D5 在文件末尾；3 条正常路径 + 2 条异常路径
 ####################################################################
 
 @host = http://localhost:8090
@@ -381,3 +382,55 @@ Content-Type: application/json
 token: {{adminToken}}
 
 {"ids":[4]}
+
+
+####################################################################
+#  第二十五次作业交付用例 D1～D5
+#  3 条正常路径 + 2 条异常路径
+#
+#  前置：
+#    1. 先执行第 1 条「管理端登录」，把 data.token 粘到 @adminToken
+#    2. 确保 id=2（manager）和 id=4（wangwu）的 status 都是 1
+#       wangwu 由第 8 条新增；若此前执行过第 29 条，可先恢复：
+#       update employee set status = 1 where id in (2, 4);
+#    3. auth-demo 的演示数据与参考项目不同：
+#       id=2 是 manager，id=3 是已停用账号，id=4 是 wangwu；
+#       批量停用的返回字段是 data.updatedCount
+####################################################################
+
+### D1 正常：按编号查账号（存在）
+# 期望：code=200，data.username=wangwu，password=null
+GET {{host}}/admin/employee/4
+token: {{adminToken}}
+
+
+### D2 正常：列表组合条件（姓名 + 状态同时生效）
+# 期望：code=200，只返回 1 条（wangwu，status=1）
+GET {{host}}/admin/employees?name=王&status=1
+token: {{adminToken}}
+
+
+### D3 正常：批量停用两条账号
+# 期望：code=200，data.updatedCount=2
+# 说明：请求体使用本地存在的 id=2、4；停用后 id=2 和 id=4 的 status 都变成 0
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[2, 4]
+
+
+### D4 异常：批量停用空数组
+# 期望：code=400，msg=请选择要停用的账号
+# 说明：不校验空集合时 <foreach> 会拼出 in ()，MySQL 会直接报语法错误
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[]
+
+
+### D5 异常：按编号查不存在的账号
+# 期望：code=200，data=null（不是 404，也不是 500）
+GET {{host}}/admin/employee/999
+token: {{adminToken}}

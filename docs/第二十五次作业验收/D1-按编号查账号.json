@@ -1,0 +1,15 @@
+{
+  "code": 200,
+  "msg": "操作成功",
+  "data": {
+    "id": 4,
+    "username": "wangwu",
+    "password": null,
+    "name": "王五",
+    "phone": "13800000002",
+    "role": "EMPLOYEE",
+    "status": 1,
+    "createTime": "2026-12-10 10:06:29",
+    "updateTime": "2026-12-22 09:25:25"
+  }
+}
