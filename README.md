@@ -520,7 +520,7 @@ mvn clean package
 java -jar target/auth-demo.jar --server.port=8081
 ```
 
-`pom.xml` 已配置 `spring-boot-maven-plugin`，`package` 阶段会把依赖一起打进可执行 jar（`target/auth-demo.jar`），不需要再依赖 IDEA 运行。`--server.port=8081` 用来避开 IDEA 中正在占用 8090 的 `AuthApplication`。本次实测的完整过程见 [第二十五次作业验收](docs/第二十五次作业验收.md)。
+`pom.xml` 已配置 `spring-boot-maven-plugin`，`package` 阶段会把依赖一起打进可执行 jar（`target/auth-demo.jar`），不需要再依赖 IDEA 运行。`--server.port=8081` 用来避开 IDEA 中正在占用 8090 的 `AuthApplication`；也可以直接使用 8090（本次 IDEA HTTP Client 截图使用的端口），只要与 `api.http` 的 `@host` 一致。本次实测的完整过程（含 D1～D5 的 IntelliJ IDEA HTTP Client 截图）见 [第二十五次作业验收](docs/第二十五次作业验收.md)。
 
 ### 2. 五条交付用例
 
